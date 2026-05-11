@@ -1,12 +1,18 @@
 import React from 'react';
-import { Gamepad2, Plus } from 'lucide-react';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
+import { Gamepad2 } from 'lucide-react';
+import { useSolBalance } from '../hooks/useSolBalance';
 import './Navbar.css';
 
-interface NavbarProps {
-  balance: number;
-}
+export const Navbar: React.FC = () => {
+  const { publicKey, connected } = useWallet();
+  const { balance } = useSolBalance();
 
-export const Navbar: React.FC<NavbarProps> = ({ balance }) => {
+  const shortAddress = publicKey
+    ? `${publicKey.toBase58().slice(0, 4)}…${publicKey.toBase58().slice(-4)}`
+    : null;
+
   return (
     <nav className="navbar">
       <div className="nav-left">
@@ -16,22 +22,29 @@ export const Navbar: React.FC<NavbarProps> = ({ balance }) => {
         </div>
       </div>
 
-      <div className="nav-center">
-        {/* Placeholder for center if needed later */}
-      </div>
+      <div className="nav-center" />
 
       <div className="nav-right">
-        <div className="balance-pill glass-panel">
-          <div className="coin">M</div>
-          <span className="balance-amount">{balance.toFixed(4)}</span>
-          <button className="add-btn">
-            <Plus size={14} />
-          </button>
+        {connected && publicKey && (
+          <div className="balance-pill glass-panel">
+            <div className="coin">◎</div>
+            <span className="balance-amount">{balance.toFixed(3)} SOL</span>
+          </div>
+        )}
+
+        {/* Wallet connect / disconnect button */}
+        <div className="wallet-btn-wrapper">
+          <WalletMultiButton />
         </div>
 
-        <div className="user-profile">
-          <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="User" />
-        </div>
+        {connected && shortAddress && (
+          <div className="user-profile" title={publicKey?.toBase58()}>
+            <img
+              src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${shortAddress}`}
+              alt="User"
+            />
+          </div>
+        )}
       </div>
     </nav>
   );
