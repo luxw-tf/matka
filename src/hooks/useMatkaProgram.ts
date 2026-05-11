@@ -5,6 +5,7 @@ import { BN } from '@coral-xyz/anchor';
 import { PublicKey, SystemProgram } from '@solana/web3.js';
 import { useAnchorProvider } from './useAnchorProvider';
 import { useGameSession } from './useGameSession';
+import { useBackendSession } from './useBackendSession';
 import {
   PROGRAM_ID,
   getHouseVaultPda,
@@ -21,6 +22,9 @@ export interface UseMatkaProgram {
   isLoading: boolean;
   txStatus: TxStatus;
   txError: string | null;
+  // Backend commitment state (secure reveal flow)
+  commitmentHash: string | null;
+  revealStatus: string;
   startGame: (betAmountSol: number, targetNumber: number) => Promise<void>;
   selectCard: (cardIndex: number) => Promise<void>;
   cashout: () => Promise<void>;
@@ -35,6 +39,9 @@ export function useMatkaProgram(): UseMatkaProgram {
   const { gameSession, isLoading, refresh: refreshSession } = useGameSession();
   const [txStatus, setTxStatus] = useState<TxStatus>('idle');
   const [txError, setTxError] = useState<string | null>(null);
+
+  // ─── Secure backend session ──────────────────────────────────────────────
+  const backend = useBackendSession(publicKey?.toBase58() ?? null);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const getProgram = useCallback((): anchor.Program<any> | null => {
@@ -53,6 +60,12 @@ export function useMatkaProgram(): UseMatkaProgram {
     setTxError(null);
 
     try {
+      // Step 1: Create backend round first — get commitment hash
+      // This locks in the serverSeed BEFORE any on-chain tx, preventing server cheating
+      await backend.authenticate();
+      await backend.startRound();
+
+      // Step 2: Submit Anchor tx
       const [houseVaultPda] = getHouseVaultPda();
       const [gameSessionPda] = getGameSessionPda(publicKey);
       const betLamports = solToLamports(betAmountSol);
@@ -71,7 +84,6 @@ export function useMatkaProgram(): UseMatkaProgram {
       console.log('startGame tx:', tx);
       setTxStatus('polling');
 
-      // Poll for VRF fulfillment automatically
       await pollForVrf();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -79,7 +91,7 @@ export function useMatkaProgram(): UseMatkaProgram {
       setTxStatus('error');
       throw e;
     }
-  }, [publicKey, provider, getProgram]);
+  }, [publicKey, provider, getProgram, backend]);
 
   // ─── pollForVrf ────────────────────────────────────────────────────────────
   const pollForVrf = useCallback(async () => {
@@ -109,6 +121,10 @@ export function useMatkaProgram(): UseMatkaProgram {
   }, [publicKey, provider, getProgram, refreshSession]);
 
   // ─── selectCard ────────────────────────────────────────────────────────────
+  // SECURE FLOW:
+  //   1. Lock card in backend (records selection, prevents duplicate/replay)
+  //   2. Submit Anchor tx
+  //   3. Reveal outcome from backend (serverSeed revealed, winningCard derived)
   const selectCard = useCallback(async (cardIndex: number) => {
     if (!publicKey || !provider) throw new Error('Wallet not connected');
     const program = getProgram();
@@ -118,6 +134,11 @@ export function useMatkaProgram(): UseMatkaProgram {
     setTxError(null);
 
     try {
+      // Step 1: Lock card in backend BEFORE on-chain tx
+      // This timestamps the selection and prevents replay attacks
+      await backend.lockCard(cardIndex);
+
+      // Step 2: Submit Anchor select_card tx
       const [houseVaultPda] = getHouseVaultPda();
       const [gameSessionPda] = getGameSessionPda(publicKey);
 
@@ -133,6 +154,11 @@ export function useMatkaProgram(): UseMatkaProgram {
         .rpc({ commitment: 'confirmed' });
 
       console.log('selectCard tx:', tx);
+
+      // Step 3: Reveal the server seed from the backend
+      // This only returns winningCard AFTER the selection is locked and the tx confirms
+      await backend.revealCard();
+
       refreshSession();
       setTxStatus('done');
     } catch (e: unknown) {
@@ -141,7 +167,7 @@ export function useMatkaProgram(): UseMatkaProgram {
       setTxStatus('error');
       throw e;
     }
-  }, [publicKey, provider, getProgram, refreshSession]);
+  }, [publicKey, provider, getProgram, backend, refreshSession]);
 
   // ─── cashout ───────────────────────────────────────────────────────────────
   const cashout = useCallback(async () => {
@@ -188,6 +214,10 @@ export function useMatkaProgram(): UseMatkaProgram {
     setTxError(null);
 
     try {
+      // Reset backend round for next round — new commitment for new card set
+      backend.resetRound();
+      await backend.startRound();
+
       const [gameSessionPda] = getGameSessionPda(publicKey);
 
       setTxStatus('confirming');
@@ -202,7 +232,6 @@ export function useMatkaProgram(): UseMatkaProgram {
       console.log('continueToNextRound tx:', tx);
       setTxStatus('polling');
 
-      // After continuing, wait for new VRF
       await pollForVrf();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -210,13 +239,15 @@ export function useMatkaProgram(): UseMatkaProgram {
       setTxStatus('error');
       throw e;
     }
-  }, [publicKey, provider, getProgram, pollForVrf]);
+  }, [publicKey, provider, getProgram, pollForVrf, backend]);
 
   return {
     gameSession,
     isLoading,
     txStatus,
     txError,
+    commitmentHash: backend.commitmentHash,
+    revealStatus: backend.revealStatus,
     startGame,
     selectCard,
     cashout,
