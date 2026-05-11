@@ -32,13 +32,15 @@ export const NumberCard: React.FC<NumberCardProps> = ({
   const rotation = offset * 5;
   const yOffset = Math.abs(offset) * 20;
 
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+
   return (
     <motion.div
       className={`card-container ${disabled && !isRevealed ? 'disabled' : ''}`}
       onClick={() => !disabled && onClick()}
       initial={{ y: 100, opacity: 0 }}
       animate={{ 
-        x: isRoundOver ? offset * 250 : 0,
+        x: (isRoundOver && !isMobile) ? offset * 250 : 0,
         y: isRevealed ? 0 : yOffset, 
         rotate: isRevealed || isRoundOver ? 0 : rotation,
         opacity: 1,
