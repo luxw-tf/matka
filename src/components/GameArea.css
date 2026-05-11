@@ -252,3 +252,93 @@
   font-size: 0.85rem;
   text-align: left;
 }
+
+/* ── Prominent tx error banner (visible in all game states) ── */
+.tx-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 14px;
+  color: #fca5a5;
+  font-size: 0.9rem;
+  max-width: 480px;
+  width: 100%;
+  margin-bottom: 1.5rem;
+  line-height: 1.5;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── House Vault Init Banner ── */
+.vault-init-banner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.07);
+  max-width: 480px;
+  width: 100%;
+  margin-bottom: 1.5rem;
+  animation: fadeIn 0.25s ease;
+}
+
+.vault-init-icon {
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+
+.vault-init-text {
+  flex: 1;
+  text-align: left;
+}
+
+.vault-init-text strong {
+  display: block;
+  color: #fbbf24;
+  font-size: 0.95rem;
+  margin-bottom: 0.2rem;
+}
+
+.vault-init-text p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.vault-init-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #fbbf24;
+  color: #1a1a1a;
+  border: none;
+  border-radius: 10px;
+  padding: 0.55rem 1.1rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.vault-init-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -6px rgba(251, 191, 36, 0.5);
+}
+
+.vault-init-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+

@@ -24,20 +24,24 @@ const INITIAL_STATE: BackendSessionState = {
 };
 
 /**
- * useBackendSession manages the secure backend round lifecycle:
- *   1. authenticate() — fetches a JWT for the wallet
- *   2. startRound()   — creates a round, gets commitmentHash
- *   3. lockCard()     — records selectedCard BEFORE Anchor tx
- *   4. revealCard()   — reveals serverSeed, gets winningCard AFTER Anchor tx
- *   5. verifyFairness() — provably-fair verification anyone can run
+ * useBackendSession manages the secure backend round lifecycle.
+ *
+ * Key design decisions to avoid re-render loops:
+ * - jwtToken stored in a ref (not state) since it's only used in async fns
+ * - nonce stored in a ref as the source-of-truth (state copy for display only)
+ * - All async functions are stable (no state in deps; refs provide live values)
  */
 export function useBackendSession(walletPubkey: string | null) {
   const [state, setState] = useState<BackendSessionState>(INITIAL_STATE);
-  const nonceRef = useRef(0); // source of truth for nonce (avoids stale closure)
+
+  // Use refs for values consumed only in async callbacks — prevents stale closures
+  // without adding them to useCallback deps (which would recreate fns every render)
+  const jwtTokenRef = useRef<string | null>(null);
+  const nonceRef = useRef<number>(0);
+  const roundIdRef = useRef<string | null>(null);
 
   const nextNonce = useCallback((): number => {
     nonceRef.current += 1;
-    setState((s) => ({ ...s, nonce: nonceRef.current }));
     return nonceRef.current;
   }, []);
 
@@ -46,13 +50,14 @@ export function useBackendSession(walletPubkey: string | null) {
   const authenticate = useCallback(async (): Promise<string> => {
     if (!walletPubkey) throw new Error('Wallet not connected');
 
-    // Re-use existing token if still valid (simple check: token exists)
-    if (state.jwtToken) return state.jwtToken;
+    // Re-use cached token if present
+    if (jwtTokenRef.current) return jwtTokenRef.current;
 
     const token = await fetchToken(walletPubkey);
+    jwtTokenRef.current = token;
     setState((s) => ({ ...s, jwtToken: token }));
     return token;
-  }, [walletPubkey, state.jwtToken]);
+  }, [walletPubkey]); // walletPubkey is stable string or null
 
   // ─── Start Round ───────────────────────────────────────────────────────────
 
@@ -61,7 +66,6 @@ export function useBackendSession(walletPubkey: string | null) {
 
     const token = await authenticate();
 
-    // Client seed: combine wallet pubkey + timestamp + random bytes for player entropy
     const clientSeed = [
       walletPubkey.slice(0, 8),
       Date.now().toString(36),
@@ -71,6 +75,7 @@ export function useBackendSession(walletPubkey: string | null) {
     const nonce = nextNonce();
     const round = await apiStartRound(clientSeed, nonce, token);
 
+    roundIdRef.current = round.roundId;
     setState((s) => ({
       ...s,
       roundId: round.roundId,
@@ -87,27 +92,29 @@ export function useBackendSession(walletPubkey: string | null) {
   // ─── Lock Card ─────────────────────────────────────────────────────────────
 
   const lockCard = useCallback(async (selectedCard: number): Promise<void> => {
-    const { roundId, jwtToken } = state;
-    if (!roundId || !jwtToken) throw new Error('No active round or token');
+    const roundId = roundIdRef.current;
+    const token = jwtTokenRef.current;
+    if (!roundId || !token) throw new Error('No active round or token');
     if (selectedCard < 0 || selectedCard > 2) throw new Error('Card index must be 0-2');
 
     const nonce = nextNonce();
-    await apiLockRound(roundId, selectedCard, nonce, jwtToken);
+    await apiLockRound(roundId, selectedCard, nonce, token);
 
     setState((s) => ({ ...s, roundStatus: 'locked' }));
-  }, [state, nextNonce]);
+  }, [nextNonce]);
 
   // ─── Reveal Card ───────────────────────────────────────────────────────────
 
   const revealCard = useCallback(async (): Promise<RevealResult> => {
-    const { roundId, jwtToken } = state;
-    if (!roundId || !jwtToken) throw new Error('No active round or token');
+    const roundId = roundIdRef.current;
+    const token = jwtTokenRef.current;
+    if (!roundId || !token) throw new Error('No active round or token');
 
     setState((s) => ({ ...s, revealStatus: 'pending' }));
 
     try {
       const nonce = nextNonce();
-      const result = await apiReveal(roundId, nonce, jwtToken);
+      const result = await apiReveal(roundId, nonce, token);
 
       setState((s) => ({
         ...s,
@@ -121,31 +128,41 @@ export function useBackendSession(walletPubkey: string | null) {
       setState((s) => ({ ...s, revealStatus: 'error' }));
       throw err;
     }
-  }, [state, nextNonce]);
+  }, [nextNonce]);
 
   // ─── Verify Fairness ───────────────────────────────────────────────────────
 
   const verifyFairness = useCallback(async (): Promise<VerificationResult> => {
-    const { roundId } = state;
+    const roundId = roundIdRef.current;
     if (!roundId) throw new Error('No round to verify');
 
     const result = await apiVerifyRound(roundId);
     setState((s) => ({ ...s, verificationResult: result }));
     return result;
-  }, [state]);
+  }, []);
 
-  // ─── Reset ────────────────────────────────────────────────────────────────
+  // ─── Reset (between rounds) ────────────────────────────────────────────────
 
   const resetRound = useCallback(() => {
+    roundIdRef.current = null;
     setState((s) => ({
       ...INITIAL_STATE,
-      jwtToken: s.jwtToken, // preserve token across rounds
-      nonce: s.nonce,       // preserve nonce (must keep incrementing)
+      jwtToken: s.jwtToken,   // preserve token across rounds
+      nonce: nonceRef.current, // preserve nonce (must keep incrementing)
     }));
   }, []);
 
   return {
-    ...state,
+    // State for display
+    roundId: state.roundId,
+    commitmentHash: state.commitmentHash,
+    roundStatus: state.roundStatus,
+    revealStatus: state.revealStatus,
+    revealResult: state.revealResult,
+    verificationResult: state.verificationResult,
+    jwtToken: state.jwtToken,
+    nonce: state.nonce,
+    // Actions (stable refs — safe to use in other useCallbacks)
     authenticate,
     startRound,
     lockCard,

@@ -1,9 +1,10 @@
-import crypto from 'crypto';
+// Uses the browser's built-in WebCrypto API (window.crypto.subtle) — no Node import needed
 import type {
   BackendRound,
   RevealResult,
   VerificationResult,
 } from '../types/game';
+
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 

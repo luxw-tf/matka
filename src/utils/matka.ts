@@ -1,10 +1,11 @@
+import { Buffer } from 'buffer';
 import { PublicKey } from '@solana/web3.js';
 
 // ─── Program constants ────────────────────────────────────────────────────────
 
-/** Replace this with your deployed program ID after `anchor deploy` */
+/** Deployed to Solana Devnet via Solana Playground */
 export const PROGRAM_ID = new PublicKey(
-  'Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS'
+  '8qe344HvHHYPv94wfRpq4hT4SnHm63aPHGWU4YrudCbA'
 );
 
 export const HOUSE_VAULT_SEED = Buffer.from('house_vault');

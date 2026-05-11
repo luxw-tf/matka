@@ -1,87 +1,60 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { useAnchorProvider } from './useAnchorProvider';
-import * as anchor from '@coral-xyz/anchor';
-import { getGameSessionPda, parseGameState, GameStateKind, OnChainGameSession } from '../utils/matka';
-import matkaIdl from '../idl/matka.json';
-import { PROGRAM_ID } from '../utils/matka';
+import { getGameSessionPda } from '../utils/matka';
+import { fetchGameSession, parseGameSessionAccount } from '../utils/anchor-manual';
+import type { ParsedGameSession } from '../utils/anchor-manual';
 
-export interface GameSessionData {
-  player: string;
-  betAmount: number;           // lamports
-  targetNumber: number;
-  currentRound: number;
-  state: GameStateKind;
-  cardLayout: number[];        // [num0, num1, num2]
-  targetCardIndex: number;
-  createdAt: number;
-  timeoutAt: number;
-}
+// Re-export for use in App.tsx
+export type GameSessionData = ParsedGameSession;
 
 /**
  * Fetches and subscribes to the player's GameSession PDA.
- * Returns null if the account doesn't exist yet.
+ * Uses raw account data parsing (no Anchor Program class) to avoid IDL version issues.
  */
 export function useGameSession() {
   const { connection } = useConnection();
   const { publicKey } = useWallet();
-  const provider = useAnchorProvider();
   const [gameSession, setGameSession] = useState<GameSessionData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const parse = useCallback((raw: OnChainGameSession): GameSessionData => ({
-    player: raw.player.toBase58(),
-    betAmount: raw.betAmount.toNumber(),
-    targetNumber: raw.targetNumber,
-    currentRound: raw.currentRound,
-    state: parseGameState(raw.state as Record<string, unknown>),
-    cardLayout: raw.cardLayout,
-    targetCardIndex: raw.targetCardIndex,
-    createdAt: raw.createdAt.toNumber(),
-    timeoutAt: raw.timeoutAt.toNumber(),
-  }), []);
-
-  const fetch = useCallback(async () => {
-    if (!publicKey || !provider) return;
+  const refresh = useCallback(async () => {
+    if (!publicKey) { setGameSession(null); return; }
     setIsLoading(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const program = new anchor.Program(matkaIdl as any, provider);
-      const [pda] = getGameSessionPda(publicKey);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const raw = await (program.account as any).gameSession.fetch(pda) as OnChainGameSession;
-      setGameSession(parse(raw));
+      const session = await fetchGameSession(connection, publicKey);
+      setGameSession(session);
     } catch {
-      setGameSession(null); // account doesn't exist yet
+      setGameSession(null);
     } finally {
       setIsLoading(false);
     }
-  }, [publicKey, provider, parse]);
+  }, [publicKey, connection]);
 
   useEffect(() => {
-    fetch();
-    if (!publicKey || !provider) return;
+    refresh();
+    if (!publicKey) return;
 
     const [pda] = getGameSessionPda(publicKey);
-    let subId: number;
 
-    (async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const program = new anchor.Program(matkaIdl as any, provider);
-      // Subscribe to account changes on the PDA
-      subId = connection.onAccountChange(pda, async () => {
+    // Subscribe to account changes for instant UI updates
+    const subId = connection.onAccountChange(
+      pda,
+      (accountInfo) => {
         try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const raw = await (program.account as any).gameSession.fetch(pda) as OnChainGameSession;
-          setGameSession(parse(raw));
-        } catch { /* account closed */ }
-      }, 'confirmed');
-    })();
+          if (accountInfo.data.length >= 72) {
+            const parsed = parseGameSessionAccount(Buffer.from(accountInfo.data));
+            setGameSession(parsed);
+          }
+        } catch {
+          // If direct parse fails, fall back to full fetch
+          refresh();
+        }
+      },
+      'confirmed',
+    );
 
-    return () => {
-      if (subId !== undefined) connection.removeAccountChangeListener(subId);
-    };
-  }, [connection, publicKey, provider, fetch, parse]);
+    return () => { connection.removeAccountChangeListener(subId); };
+  }, [connection, publicKey, refresh]);
 
-  return { gameSession, isLoading, refresh: fetch };
+  return { gameSession, isLoading, refresh };
 }

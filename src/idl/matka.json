@@ -1,77 +1,436 @@
 {
-  "version": "0.1.0",
-  "name": "matka",
+  "address": "8qe344HvHHYPv94wfRpq4hT4SnHm63aPHGWU4YrudCbA",
+  "metadata": {
+    "name": "matka",
+    "version": "0.1.0",
+    "spec": "0.1.0"
+  },
   "instructions": [
     {
-      "name": "initializeHouse",
+      "name": "initialize_house",
+      "discriminator": [
+        42,
+        44,
+        75,
+        168,
+        241,
+        230,
+        249,
+        85
+      ],
       "accounts": [
-        { "name": "authority", "isMut": true, "isSigner": true },
-        { "name": "houseVault", "isMut": true, "isSigner": false },
-        { "name": "systemProgram", "isMut": false, "isSigner": false }
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "house_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  111,
+                  117,
+                  115,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
       ],
       "args": []
     },
     {
-      "name": "startGame",
+      "name": "start_game",
+      "discriminator": [
+        37,
+        4,
+        81,
+        177,
+        86,
+        157,
+        171,
+        22
+      ],
       "accounts": [
-        { "name": "player", "isMut": true, "isSigner": true },
-        { "name": "houseVault", "isMut": true, "isSigner": false },
-        { "name": "gameSession", "isMut": true, "isSigner": false },
-        { "name": "systemProgram", "isMut": false, "isSigner": false }
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "house_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  111,
+                  117,
+                  115,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "game_session",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  115,
+                  101,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
       ],
       "args": [
-        { "name": "betAmount", "type": "u64" },
-        { "name": "targetNumber", "type": "u8" }
+        {
+          "name": "bet_amount",
+          "type": "u64"
+        },
+        {
+          "name": "target_number",
+          "type": "u8"
+        }
       ]
     },
     {
-      "name": "fulfillRandomness",
+      "name": "select_card",
+      "discriminator": [
+        68,
+        3,
+        224,
+        218,
+        62,
+        209,
+        156,
+        45
+      ],
       "accounts": [
-        { "name": "player", "isMut": false, "isSigner": false },
-        { "name": "gameSession", "isMut": true, "isSigner": false }
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "game_session",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  115,
+                  101,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "house_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  111,
+                  117,
+                  115,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
       ],
       "args": [
-        { "name": "randomBytes", "type": { "array": ["u8", 32] } }
-      ]
-    },
-    {
-      "name": "selectCard",
-      "accounts": [
-        { "name": "player", "isMut": true, "isSigner": true },
-        { "name": "gameSession", "isMut": true, "isSigner": false },
-        { "name": "houseVault", "isMut": true, "isSigner": false },
-        { "name": "systemProgram", "isMut": false, "isSigner": false }
-      ],
-      "args": [
-        { "name": "cardIndex", "type": "u8" }
+        {
+          "name": "card_index",
+          "type": "u8"
+        }
       ]
     },
     {
       "name": "cashout",
+      "discriminator": [
+        244,
+        200,
+        180,
+        72,
+        82,
+        150,
+        39,
+        214
+      ],
       "accounts": [
-        { "name": "player", "isMut": true, "isSigner": true },
-        { "name": "gameSession", "isMut": true, "isSigner": false },
-        { "name": "houseVault", "isMut": true, "isSigner": false },
-        { "name": "systemProgram", "isMut": false, "isSigner": false }
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "game_session",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  115,
+                  101,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "house_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  111,
+                  117,
+                  115,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
       ],
       "args": []
     },
     {
-      "name": "continueToNextRound",
+      "name": "continue_to_next_round",
+      "discriminator": [
+        53,
+        129,
+        185,
+        220,
+        110,
+        190,
+        4,
+        73
+      ],
       "accounts": [
-        { "name": "player", "isMut": true, "isSigner": true },
-        { "name": "gameSession", "isMut": true, "isSigner": false }
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "game_session",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  115,
+                  101,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        }
       ],
       "args": []
     },
     {
-      "name": "expireGame",
+      "name": "expire_game",
+      "discriminator": [
+        200,
+        28,
+        132,
+        99,
+        99,
+        201,
+        14,
+        240
+      ],
       "accounts": [
-        { "name": "player", "isMut": false, "isSigner": false },
-        { "name": "gameSession", "isMut": true, "isSigner": false },
-        { "name": "houseVault", "isMut": true, "isSigner": false },
-        { "name": "caller", "isMut": true, "isSigner": true },
-        { "name": "systemProgram", "isMut": false, "isSigner": false }
+        {
+          "name": "player"
+        },
+        {
+          "name": "game_session",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  97,
+                  109,
+                  101,
+                  95,
+                  115,
+                  101,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "house_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  111,
+                  117,
+                  115,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
       ],
       "args": []
     }
@@ -79,20 +438,90 @@
   "accounts": [
     {
       "name": "GameSession",
+      "discriminator": [
+        211,
+        27,
+        94,
+        228,
+        139,
+        120,
+        91,
+        47
+      ]
+    },
+    {
+      "name": "HouseVault",
+      "discriminator": [
+        135,
+        138,
+        167,
+        46,
+        252,
+        17,
+        122,
+        87
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "GameSession",
       "type": {
         "kind": "struct",
         "fields": [
-          { "name": "player", "type": "publicKey" },
-          { "name": "betAmount", "type": "u64" },
-          { "name": "targetNumber", "type": "u8" },
-          { "name": "currentRound", "type": "u8" },
-          { "name": "state", "type": { "defined": "GameState" } },
-          { "name": "cardLayout", "type": { "array": ["u8", 3] } },
-          { "name": "targetCardIndex", "type": "u8" },
-          { "name": "entropySequence", "type": "u64" },
-          { "name": "bump", "type": "u8" },
-          { "name": "createdAt", "type": "i64" },
-          { "name": "timeoutAt", "type": "i64" }
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "bet_amount",
+            "type": "u64"
+          },
+          {
+            "name": "target_number",
+            "type": "u8"
+          },
+          {
+            "name": "current_round",
+            "type": "u8"
+          },
+          {
+            "name": "state",
+            "type": {
+              "defined": {
+                "name": "GameState"
+              }
+            }
+          },
+          {
+            "name": "card_layout",
+            "type": {
+              "array": [
+                "u8",
+                3
+              ]
+            }
+          },
+          {
+            "name": "target_card_index",
+            "type": "u8"
+          },
+          {
+            "name": "entropy_sequence",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "timeout_at",
+            "type": "i64"
+          }
         ]
       }
     },
@@ -101,107 +530,110 @@
       "type": {
         "kind": "struct",
         "fields": [
-          { "name": "authority", "type": "publicKey" },
-          { "name": "totalVolume", "type": "u64" },
-          { "name": "totalPayouts", "type": "u64" },
-          { "name": "bump", "type": "u8" }
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_volume",
+            "type": "u64"
+          },
+          {
+            "name": "total_payouts",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
         ]
       }
-    }
-  ],
-  "types": [
+    },
     {
       "name": "GameState",
       "type": {
         "kind": "enum",
         "variants": [
-          { "name": "WaitingForVrf" },
-          { "name": "Playing" },
-          { "name": "RoundWon" },
-          { "name": "GameWon" },
-          { "name": "Lost" },
-          { "name": "CashedOut" },
-          { "name": "Expired" }
+          {
+            "name": "WaitingForVrf"
+          },
+          {
+            "name": "Playing"
+          },
+          {
+            "name": "RoundWon"
+          },
+          {
+            "name": "GameWon"
+          },
+          {
+            "name": "Lost"
+          },
+          {
+            "name": "CashedOut"
+          },
+          {
+            "name": "Expired"
+          }
         ]
       }
     }
   ],
-  "events": [
-    {
-      "name": "GameStarted",
-      "fields": [
-        { "name": "player", "type": "publicKey", "index": false },
-        { "name": "betAmount", "type": "u64", "index": false },
-        { "name": "targetNumber", "type": "u8", "index": false },
-        { "name": "round", "type": "u8", "index": false },
-        { "name": "timestamp", "type": "i64", "index": false }
-      ]
-    },
-    {
-      "name": "RandomnessFulfilled",
-      "fields": [
-        { "name": "player", "type": "publicKey", "index": false },
-        { "name": "cardLayout", "type": { "array": ["u8", 3] }, "index": false }
-      ]
-    },
-    {
-      "name": "CardSelected",
-      "fields": [
-        { "name": "player", "type": "publicKey", "index": false },
-        { "name": "cardIndex", "type": "u8", "index": false },
-        { "name": "correct", "type": "bool", "index": false },
-        { "name": "targetCardIndex", "type": "u8", "index": false },
-        { "name": "round", "type": "u8", "index": false }
-      ]
-    },
-    {
-      "name": "RoundWon",
-      "fields": [
-        { "name": "player", "type": "publicKey", "index": false },
-        { "name": "round", "type": "u8", "index": false },
-        { "name": "potentialPayout", "type": "u64", "index": false }
-      ]
-    },
-    {
-      "name": "GameWon",
-      "fields": [
-        { "name": "player", "type": "publicKey", "index": false },
-        { "name": "payout", "type": "u64", "index": false },
-        { "name": "roundsPlayed", "type": "u8", "index": false }
-      ]
-    },
-    {
-      "name": "GameLost",
-      "fields": [
-        { "name": "player", "type": "publicKey", "index": false },
-        { "name": "round", "type": "u8", "index": false },
-        { "name": "betAmount", "type": "u64", "index": false }
-      ]
-    },
-    {
-      "name": "CashedOut",
-      "fields": [
-        { "name": "player", "type": "publicKey", "index": false },
-        { "name": "round", "type": "u8", "index": false },
-        { "name": "payout", "type": "u64", "index": false },
-        { "name": "multiplier", "type": "u8", "index": false }
-      ]
-    }
-  ],
   "errors": [
-    { "code": 6000, "name": "InvalidTargetNumber", "msg": "Target number must be between 1 and 100" },
-    { "code": 6001, "name": "BetTooSmall", "msg": "Bet amount below minimum (0.001 SOL)" },
-    { "code": 6002, "name": "BetTooLarge", "msg": "Bet amount above maximum (1 SOL)" },
-    { "code": 6003, "name": "ActiveGameExists", "msg": "Player already has an active game" },
-    { "code": 6004, "name": "GameNotInPlayingState", "msg": "Game is not in Playing state" },
-    { "code": 6005, "name": "InvalidCardIndex", "msg": "Card index must be 0, 1, or 2" },
-    { "code": 6006, "name": "GameExpired", "msg": "Game has expired" },
-    { "code": 6007, "name": "UnauthorizedPlayer", "msg": "Only original player can select cards" },
-    { "code": 6008, "name": "VrfNotFulfilled", "msg": "Randomness not yet fulfilled" },
-    { "code": 6009, "name": "InsufficientHouseFunds", "msg": "House vault has insufficient funds" },
-    { "code": 6010, "name": "InvalidCashoutState", "msg": "Cannot cashout in current state" }
-  ],
-  "metadata": {
-    "address": "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"
-  }
+    {
+      "code": 6000,
+      "name": "InvalidTargetNumber",
+      "msg": "Target number must be between 1 and 100"
+    },
+    {
+      "code": 6001,
+      "name": "BetTooSmall",
+      "msg": "Bet amount below minimum (0.001 SOL)"
+    },
+    {
+      "code": 6002,
+      "name": "BetTooLarge",
+      "msg": "Bet amount above maximum (1 SOL)"
+    },
+    {
+      "code": 6003,
+      "name": "ActiveGameExists",
+      "msg": "Player already has an active game"
+    },
+    {
+      "code": 6004,
+      "name": "GameNotInPlayingState",
+      "msg": "Game is not in Playing state"
+    },
+    {
+      "code": 6005,
+      "name": "InvalidCardIndex",
+      "msg": "Card index must be 0, 1, or 2"
+    },
+    {
+      "code": 6006,
+      "name": "GameExpired",
+      "msg": "Game has expired"
+    },
+    {
+      "code": 6007,
+      "name": "UnauthorizedPlayer",
+      "msg": "Only original player can select cards"
+    },
+    {
+      "code": 6008,
+      "name": "VrfNotFulfilled",
+      "msg": "Randomness not yet fulfilled"
+    },
+    {
+      "code": 6009,
+      "name": "InsufficientHouseFunds",
+      "msg": "House vault has insufficient funds"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidCashoutState",
+      "msg": "Cannot cashout in current state"
+    }
+  ]
 }

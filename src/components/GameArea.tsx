@@ -38,6 +38,11 @@ interface GameAreaProps {
   txError: string | null;
   isWalletConnected: boolean;
   currentBetAmountSol: number;
+  commitmentHash: string | null;
+  revealStatus: string;
+  houseVaultReady: boolean;
+  checkingVault: boolean;
+  onInitializeHouse: () => Promise<void>;
 }
 
 export const GameArea: React.FC<GameAreaProps> = ({
@@ -59,9 +64,15 @@ export const GameArea: React.FC<GameAreaProps> = ({
   txError,
   isWalletConnected,
   currentBetAmountSol,
+  commitmentHash,
+  revealStatus,
+  houseVaultReady,
+  checkingVault,
+  onInitializeHouse,
 }) => {
   const isProcessing = txStatus === 'signing' || txStatus === 'confirming';
   const isPolling = txStatus === 'polling' || gameState === 'waiting_vrf';
+  const hasError = !!txError;
 
   return (
     <div className="game-area">
@@ -100,7 +111,7 @@ export const GameArea: React.FC<GameAreaProps> = ({
 
         <p className="subtitle">
           {gameState === 'idle' && 'Pick a target number. Find it in every round to win.'}
-          {gameState === 'waiting_vrf' && 'Waiting for on-chain randomness (VRF)…'}
+          {gameState === 'waiting_vrf' && (txStatus === 'confirming' ? 'Confirming your transaction…' : 'Placing your cards on-chain…')}
           {gameState === 'playing' && 'Find your target number!'}
           {gameState === 'round_won' &&
             `Multiplier: ${currentMultiplier}x — Payout if cashout: ${potentialPayout.toFixed(4)} SOL`}
@@ -110,18 +121,77 @@ export const GameArea: React.FC<GameAreaProps> = ({
         </p>
       </div>
 
+      {/* ── Provably Fair Badge ── */}
+      {commitmentHash && (
+        <div
+          className="glass-panel"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.4rem 0.9rem',
+            borderRadius: '2rem',
+            marginBottom: '0.75rem',
+            fontSize: '0.72rem',
+            opacity: 0.85,
+            border: '1px solid rgba(99,255,180,0.25)',
+            color: 'var(--card-teal, #63ffb4)',
+            wordBreak: 'break-all',
+            maxWidth: '100%',
+            cursor: 'default',
+          }}
+          title={`Commitment: ${commitmentHash}`}
+        >
+          <span style={{ flexShrink: 0 }}>🔒 Provably Fair</span>
+          <span style={{ opacity: 0.6, fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>
+            {commitmentHash.slice(0, 16)}…
+          </span>
+          {revealStatus === 'completed' && (
+            <span style={{ color: '#63ffb4', flexShrink: 0 }}>✓ Verified</span>
+          )}
+        </div>
+      )}
+
       <div className="game-content">
+        {/* ── Vault Not Initialized Banner ── */}
+        {!checkingVault && !houseVaultReady && isWalletConnected && gameState === 'idle' && (
+          <div className="vault-init-banner glass-panel">
+            <span className="vault-init-icon">🏦</span>
+            <div className="vault-init-text">
+              <strong>House Vault Not Initialized</strong>
+              <p>The game treasury needs to be set up once before anyone can play.</p>
+            </div>
+            <button
+              className="vault-init-btn"
+              onClick={onInitializeHouse}
+              disabled={txStatus === 'confirming'}
+              id="init-house-btn"
+            >
+              {txStatus === 'confirming' ? <Loader2 size={16} className="spin-anim" /> : '⚡'}
+              {txStatus === 'confirming' ? 'Initializing…' : 'Initialize Vault'}
+            </button>
+          </div>
+        )}
+
+        {/* ── Error Banner ── */}
+        {hasError && (
+          <div className="tx-error-banner">
+            <span>⚠️</span>
+            <span>{txError}</span>
+          </div>
+        )}
+
         {/* ── VRF Waiting Spinner ── */}
-        {isPolling && (
+        {isPolling && !hasError && (
           <div className="vrf-waiting glass-panel">
             <Loader2 size={48} className="spin-anim" />
             <p>
               {txStatus === 'confirming'
                 ? 'Confirming transaction…'
-                : 'Waiting for VRF randomness…'}
+                : 'Placing cards on-chain…'}
             </p>
             <span className="vrf-subtitle">
-              Pyth Entropy is generating verifiable randomness on-chain
+              Randomness generated on-chain — verifiable &amp; tamper-proof
             </span>
           </div>
         )}
@@ -187,8 +257,9 @@ export const GameArea: React.FC<GameAreaProps> = ({
             <button
               className="start-btn"
               onClick={onStart}
-              disabled={!isWalletConnected || betAmount < 0.001 || isProcessing}
+              disabled={!isWalletConnected || !houseVaultReady || betAmount < 0.001 || isProcessing || checkingVault}
               id="start-game-btn"
+              title={!houseVaultReady ? 'Initialize the house vault first' : ''}
             >
               {isProcessing ? (
                 <Loader2 size={20} className="spin-anim" />
@@ -279,11 +350,6 @@ export const GameArea: React.FC<GameAreaProps> = ({
         </div>
       )}
 
-      {txError && gameState !== 'idle' && (
-        <div className="tx-error" style={{ marginTop: '1rem' }}>
-          ⚠️ {txError}
-        </div>
-      )}
     </div>
   );
 };
