@@ -14,7 +14,6 @@ import {
   Connection,
   Transaction,
   VersionedTransaction,
-  SystemProgram,
 } from '@solana/web3.js';
 import type { AnchorProvider } from '@coral-xyz/anchor';
 import { PROGRAM_ID, HOUSE_VAULT_SEED } from './matka';

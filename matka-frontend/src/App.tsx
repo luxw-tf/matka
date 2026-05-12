@@ -1,10 +1,10 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { Navbar } from './components/Navbar';
 import { GameArea } from './components/GameArea';
 import type { CardData } from './components/GameArea';
 import { useMatkaProgram } from './hooks/useMatkaProgram';
-import { lamportsToSol } from './utils/matka';
+// Removed unused lamportsToSol import
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 

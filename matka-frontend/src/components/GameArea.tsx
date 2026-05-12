@@ -68,7 +68,6 @@ export const GameArea: React.FC<GameAreaProps> = ({
   isWalletConnected,
   currentBetAmountSol,
   houseVaultReady,
-  vaultBalance,
   checkingVault,
   onInitializeHouse,
   onFundVault,
