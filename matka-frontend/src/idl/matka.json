@@ -1,0 +1,71 @@
+{
+  "version": "0.1.0",
+  "name": "matka",
+  "instructions": [
+    {
+      "name": "initializeHouse",
+      "accounts": [
+        { "name": "authority",     "isMut": true,  "isSigner": true  },
+        { "name": "houseVault",    "isMut": true,  "isSigner": false },
+        { "name": "systemProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": []
+    },
+    {
+      "name": "deposit",
+      "accounts": [
+        { "name": "player",        "isMut": true,  "isSigner": true  },
+        { "name": "houseVault",    "isMut": true,  "isSigner": false },
+        { "name": "systemProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": [
+        { "name": "amount", "type": "u64" }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "accounts": [
+        { "name": "authority",  "isMut": true, "isSigner": true  },
+        { "name": "houseVault", "isMut": true, "isSigner": false },
+        { "name": "player",     "isMut": true, "isSigner": false }
+      ],
+      "args": [
+        { "name": "amount", "type": "u64" }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "HouseVault",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "authority", "type": "publicKey" },
+          { "name": "bump",      "type": "u8" }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "DepositEvent",
+      "fields": [
+        { "name": "player",    "type": "publicKey", "index": false },
+        { "name": "amount",    "type": "u64",       "index": false },
+        { "name": "timestamp", "type": "i64",       "index": false }
+      ]
+    },
+    {
+      "name": "WithdrawEvent",
+      "fields": [
+        { "name": "player",    "type": "publicKey", "index": false },
+        { "name": "amount",    "type": "u64",       "index": false },
+        { "name": "timestamp", "type": "i64",       "index": false }
+      ]
+    }
+  ],
+  "errors": [
+    { "code": 6000, "name": "InsufficientFunds", "msg": "House vault has insufficient funds to cover withdrawal" },
+    { "code": 6001, "name": "Unauthorized",       "msg": "Only the house authority can authorize withdrawals" }
+  ]
+}
