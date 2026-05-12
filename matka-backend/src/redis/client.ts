@@ -1,10 +1,31 @@
+import Redis from 'ioredis';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-// ─── In-Memory Redis Fallback ─────────────────────────────────────────────────
-// When Redis is not available (common in dev), this provides an in-memory
-// implementation of the subset of Redis commands we use.
+let _client: any = null;
+
+export function getRedis() {
+  if (!_client) {
+    if (process.env.REDIS_URL) {
+      console.log('✅ External Redis detected — connecting…');
+      _client = new Redis(process.env.REDIS_URL, {
+        maxRetriesPerRequest: null,
+      });
+    } else {
+      console.warn('⚠️ No REDIS_URL found. Using in-memory fallback (NOT recommended for Vercel/Production).');
+      _client = new InMemoryRedis();
+    }
+  }
+  return _client;
+}
+
+export async function closeRedis(): Promise<void> {
+  if (_client && typeof _client.quit === 'function') {
+    await _client.quit();
+    _client = null;
+  }
+}
 
 class InMemoryRedis {
   private store: Map<string, { value: string; expiresAt: number | null }> = new Map();
@@ -32,8 +53,6 @@ class InMemoryRedis {
       const arg = String(args[i]).toUpperCase();
       if (arg === 'EX' && i + 1 < args.length) {
         expiresAt = Date.now() + Number(args[++i]) * 1000;
-      } else if (arg === 'PX' && i + 1 < args.length) {
-        expiresAt = Date.now() + Number(args[++i]);
       } else if (arg === 'NX') {
         nx = true;
       }
@@ -48,13 +67,10 @@ class InMemoryRedis {
   }
 
   async incr(key: string): Promise<number> {
-    if (this.isExpired(key)) {
-      this.store.set(key, { value: '1', expiresAt: null });
-      return 1;
-    }
-    const entry = this.store.get(key)!;
-    const newVal = parseInt(entry.value, 10) + 1;
-    entry.value = String(newVal);
+    const entry = this.store.get(key);
+    const val = (entry && !this.isExpired(key)) ? parseInt(entry.value, 10) : 0;
+    const newVal = val + 1;
+    this.store.set(key, { value: String(newVal), expiresAt: null });
     return newVal;
   }
 
@@ -66,46 +82,11 @@ class InMemoryRedis {
   }
 
   async exists(key: string): Promise<number> {
-    if (this.isExpired(key)) return 0;
-    return this.store.has(key) ? 1 : 0;
+    return this.isExpired(key) ? 0 : 1;
   }
 
   async del(key: string): Promise<number> {
     return this.store.delete(key) ? 1 : 0;
-  }
-
-  async pttl(key: string): Promise<number> {
-    const entry = this.store.get(key);
-    if (!entry || !entry.expiresAt) return -1;
-    const remaining = entry.expiresAt - Date.now();
-    return remaining > 0 ? remaining : -2;
-  }
-
-  async quit(): Promise<void> {
-    this.store.clear();
-  }
-
-  on(_event: string, _handler: (...args: unknown[]) => void): this {
-    return this;
-  }
-}
-
-// ─── Singleton ────────────────────────────────────────────────────────────────
-
-let _client: InMemoryRedis | null = null;
-
-export function getRedis(): InMemoryRedis {
-  if (!_client) {
-    _client = new InMemoryRedis();
-    console.log('✅ In-memory Redis fallback initialized (no external Redis needed)');
-  }
-  return _client;
-}
-
-export async function closeRedis(): Promise<void> {
-  if (_client) {
-    await _client.quit();
-    _client = null;
   }
 }
 

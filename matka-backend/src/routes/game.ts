@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { openDb } from '../db/migrate';
-import type { RoundRow } from '../db/migrate';
+import { db, RoundRow } from '../db/postgres';
 import {
   generateServerSeed,
   computeCommitmentHash,
@@ -63,8 +62,6 @@ router.post('/auth/token', (req: Request, res: Response): void => {
 });
 
 // ─── POST /api/game/start ─────────────────────────────────────────────────────
-// Creates a new round with a committed server seed.
-// Returns commitmentHash to the player BEFORE the game starts.
 
 router.post(
   '/game/start',
@@ -73,7 +70,7 @@ router.post(
   replayProtection,
   nonceValidation,
   rateLimitMiddleware('start'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     const parsed = StartSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.message, code: 'VALIDATION_ERROR' });
@@ -89,8 +86,7 @@ router.post(
     const createdAt = new Date().toISOString();
 
     try {
-      const db = openDb();
-      db.insert({
+      await db.insertRound({
         id: roundId,
         userId,
         serverSeed,
@@ -109,7 +105,6 @@ router.post(
       return;
     }
 
-    // Broadcast WebSocket event (non-blocking)
     broadcast(userId, {
       type: 'round_created',
       payload: { roundId, commitmentHash, userId },
@@ -126,8 +121,6 @@ router.post(
 );
 
 // ─── POST /api/game/lock ──────────────────────────────────────────────────────
-// Locks in the player's card selection. Must be called BEFORE the Anchor tx
-// so the server records the selection before the on-chain commitment.
 
 router.post(
   '/game/lock',
@@ -146,11 +139,9 @@ router.post(
     const { roundId, selectedCard } = parsed.data;
     const userId = req.userId!;
 
-    // Verify the round belongs to this user and is in 'created' state
-    let round: RoundRow | undefined;
+    let round: RoundRow | null;
     try {
-      const db = openDb();
-      round = db.getByIdAndUser(roundId, userId);
+      round = await db.getRoundForUser(roundId, userId);
     } catch (err) {
       console.error('DB error in /game/lock:', err);
       res.status(500).json({ error: 'Database error', code: 'DB_ERROR' });
@@ -169,7 +160,6 @@ router.post(
       return;
     }
 
-    // Acquire Redis lock — prevents race conditions / duplicate submissions
     const locked = await acquireRoundLock(roundId);
     if (!locked) {
       res.status(409).json({
@@ -180,8 +170,7 @@ router.post(
     }
 
     try {
-      const db = openDb();
-      db.update(roundId, { selectedCard, status: 'locked' });
+      await db.updateRound(roundId, { selectedCard, status: 'locked' });
     } catch (err) {
       console.error('DB error updating lock:', err);
       res.status(500).json({ error: 'Database error', code: 'DB_ERROR' });
@@ -200,8 +189,6 @@ router.post(
 );
 
 // ─── POST /api/game/reveal ────────────────────────────────────────────────────
-// Reveals the server seed and winning card AFTER the Anchor tx confirms.
-// Idempotent: repeated calls return the same result.
 
 router.post(
   '/game/reveal',
@@ -221,10 +208,9 @@ router.post(
     const { roundId } = parsed.data;
     const userId = req.userId!;
 
-    let round: RoundRow | undefined;
+    let round: RoundRow | null;
     try {
-      const db = openDb();
-      round = db.getByIdAndUser(roundId, userId);
+      round = await db.getRoundForUser(roundId, userId);
     } catch (err) {
       console.error('DB error in /game/reveal:', err);
       res.status(500).json({ error: 'Database error', code: 'DB_ERROR' });
@@ -236,7 +222,6 @@ router.post(
       return;
     }
 
-    // Idempotent reveal — if already revealed, return cached result
     if (isDuplicateReveal(round.status)) {
       const winningCard = round.winningCard!;
       const response: RevealResponse = {
@@ -263,10 +248,8 @@ router.post(
       return;
     }
 
-    // Verify the round lock exists (ensures select_card tx was submitted)
     const stillLocked = await isRoundLocked(roundId);
     if (!stillLocked) {
-      // Lock TTL expired — allow reveal anyway (timeout edge case)
       console.warn(`Round ${roundId} lock expired before reveal`);
     }
 
@@ -276,7 +259,6 @@ router.post(
       timestamp: Date.now(),
     });
 
-    // Derive the winning card from committed seeds
     const winningCard = deriveWinningCard(round.serverSeed, round.clientSeed!, round.nonce);
     const verified = verifyCommitment(
       round.commitmentHash,
@@ -287,15 +269,13 @@ router.post(
     const revealedAt = new Date().toISOString();
 
     try {
-      const db = openDb();
-      db.update(roundId, { winningCard, status: 'revealed', revealedAt });
+      await db.updateRound(roundId, { winningCard, status: 'revealed', revealedAt });
     } catch (err) {
       console.error('DB error in reveal update:', err);
       res.status(500).json({ error: 'Database error', code: 'DB_ERROR' });
       return;
     }
 
-    // Set reveal cooldown to prevent spam
     await setRevealCooldown(userId);
 
     const correct = round.selectedCard === winningCard;
@@ -336,20 +316,18 @@ router.get(
   '/game/round/:id',
   verifyToken,
   rateLimitMiddleware('verify'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     const { id } = req.params;
     const userId = req.userId!;
 
     try {
-      const db = openDb();
-      const round = db.getByIdAndUser(id, userId);
+      const round = await db.getRoundForUser(id, userId);
 
       if (!round) {
         res.status(404).json({ error: 'Round not found', code: 'ROUND_NOT_FOUND' });
         return;
       }
 
-      // Omit serverSeed if not yet revealed
       const safe = round.status === 'revealed'
         ? round
         : { ...round, serverSeed: '[hidden until reveal]' };
@@ -363,16 +341,14 @@ router.get(
 );
 
 // ─── GET /api/game/verify/:id ─────────────────────────────────────────────────
-// Provably-fair verification endpoint — anyone can verify any revealed round.
 
 router.get(
   '/game/verify/:id',
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     const { id } = req.params;
 
     try {
-      const db = openDb();
-      const round = db.getById(id);
+      const round = await db.getRound(id);
 
       if (!round) {
         res.status(404).json({ error: 'Round not found', code: 'ROUND_NOT_FOUND' });
